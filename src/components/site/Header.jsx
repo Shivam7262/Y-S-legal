@@ -60,7 +60,8 @@ export function TopBar() {
 function MobileMenu({ onClose }) {
   const { t, setContactOptionsOpen } = useUI();
   const { settings } = useData();
-  const [open, setOpen] = useState('');
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [openArea, setOpenArea] = useState('');
   const serviceLink = (s) => SERVICE_PAGES[s] || `/contact?service=${encodeURIComponent(s)}`;
 
   useEffect(() => {
@@ -79,22 +80,47 @@ function MobileMenu({ onClose }) {
         </header>
         <nav aria-label="Main">
           <div className="mm-item"><Link to="/" onClick={onClose}>{t.navHome}</Link></div>
-          {PRACTICE_AREAS.map((a) => (
-            <div className="mm-item" key={a.id}>
-              <button type="button" aria-expanded={open === a.id} onClick={() => setOpen(open === a.id ? '' : a.id)}>
-                {a.title}<span style={{ color: 'var(--sky)' }}><Icon name={open === a.id ? 'minus' : 'plus'} /></span>
+          <div className="mm-item"><Link to="/about" onClick={onClose}>{t.navAbout}</Link></div>
+          <div className="mm-item">
+            <div className="mm-services-heading">
+              <Link to="/practice-areas" onClick={onClose}>{t.navPractice}</Link>
+              <button
+                type="button"
+                className="mm-services-toggle"
+                aria-label={servicesOpen ? 'Collapse service categories' : 'Expand service categories'}
+                aria-expanded={servicesOpen}
+                aria-controls="mobile-service-categories"
+                onClick={() => setServicesOpen((isOpen) => !isOpen)}
+              >
+                <Icon name={servicesOpen ? 'minus' : 'plus'} />
               </button>
-              {open === a.id && (
-                <div className="mm-sub">
-                  {a.services.slice(0, 6).map((s) => <Link key={s} to={serviceLink(s)} onClick={onClose}>{s}</Link>)}
-                  <Link to={`/practice-areas#${a.id}`} onClick={onClose} style={{ color: 'var(--sky)', fontWeight: 600 }}>All {a.title} →</Link>
-                </div>
-              )}
             </div>
-          ))}
-          {[[ '/about', t.navAbout], ['/publications', t.navPublications], ['/contact', t.navContact]].map(([to, label]) => (
-            <div className="mm-item" key={to}><Link to={to} onClick={onClose}>{label}</Link></div>
-          ))}
+            {servicesOpen && (
+              <div className="mm-service-categories" id="mobile-service-categories">
+                {PRACTICE_AREAS.map((area) => (
+                  <div className="mm-service-category" key={area.id}>
+                    <button
+                      type="button"
+                      className="mm-service-category-toggle"
+                      aria-expanded={openArea === area.id}
+                      aria-controls={`mobile-services-${area.id}`}
+                      onClick={() => setOpenArea(openArea === area.id ? '' : area.id)}
+                    >
+                      {area.title}<Icon name={openArea === area.id ? 'minus' : 'plus'} size={16} />
+                    </button>
+                    {openArea === area.id && (
+                      <div className="mm-area-services" id={`mobile-services-${area.id}`}>
+                        {area.services.slice(0, 6).map((service) => <Link key={service} to={serviceLink(service)} onClick={onClose}>{service}</Link>)}
+                        <Link to={`/practice-areas#${area.id}`} onClick={onClose}>All {area.title} →</Link>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="mm-item"><Link to="/publications" onClick={onClose}>{t.navPublications}</Link></div>
+          <div className="mm-item"><Link to="/contact" onClick={onClose}>{t.navContact}</Link></div>
         </nav>
         <div className="stack gap-10" style={{ padding: '12px 16px 22px' }}>
           <button type="button" className="btn btn-white" onClick={() => { onClose(); setContactOptionsOpen(true); }}>{t.talkToLawyer}</button>

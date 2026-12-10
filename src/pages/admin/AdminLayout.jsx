@@ -13,11 +13,14 @@ const NAV = [
   ['/admin/settings', 'settings', 'Settings'],
 ];
 
-function AdminBrand() {
+function AdminBrand({ onClose }) {
   return (
-    <div className="row gap-10" style={{ padding: '4px 8px 22px' }}>
+    <div className="row gap-10 admin-brand" style={{ padding: '4px 8px 22px' }}>
       <span className="brand-mark" style={{ width: 38, height: 38, fontSize: 13 }}>Y&amp;S</span>
       <span className="stack" style={{ lineHeight: 1.2 }}><b className="display">Y&amp;S Legal</b><span style={{ fontSize: 12, opacity: 0.7 }}>Admin</span></span>
+      <button type="button" className="icon-btn on-dark admin-drawer-close" aria-label="Close admin menu" onClick={onClose}>
+        <Icon name="close" size={20} />
+      </button>
     </div>
   );
 }
@@ -52,13 +55,13 @@ export default function AdminLayout() {
   return (
     <div className="admin">
       <div className="admin-mobile-bar dots">
-        <button type="button" className="icon-btn on-dark" aria-label="Open admin menu" onClick={() => setOpen(true)}><Icon name="menu" size={20} /></button>
+        <button type="button" className="icon-btn on-dark" aria-label="Open admin menu" aria-expanded={open} aria-controls="admin-navigation" onClick={() => setOpen(true)}><Icon name="menu" size={20} /></button>
         <b className="display">Y&amp;S Legal · Admin</b>
         <span className="avatar" style={{ background: '#fff', color: 'var(--navy)', width: 38, height: 38, flexBasis: 38 }}>{initials(user?.name)}</span>
       </div>
       {open && <div className="drawer-backdrop" onClick={() => setOpen(false)} />}
-      <aside className={`admin-side dots${open ? ' open' : ''}`} aria-label="Admin">
-        <AdminBrand />
+      <aside id="admin-navigation" className={`admin-side dots${open ? ' open' : ''}`} aria-label="Admin">
+        <AdminBrand onClose={() => setOpen(false)} />
         <nav aria-label="Admin">
           {NAV.map(([to, icon, label, end]) => (
             <NavLink key={to} to={to} end={end}>
