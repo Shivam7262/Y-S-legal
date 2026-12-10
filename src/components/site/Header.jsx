@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../Icon';
 import { useUI } from '../../state/UIContext';
 import { useData } from '../../state/DataContext';
+import { useAuth } from '../../state/AuthContext';
 import { LANGUAGES, PRACTICE_AREAS, SERVICE_PAGES } from '../../data/content';
-import { telHref } from '../../lib/utils';
+import { initials, telHref } from '../../lib/utils';
 
 export function Brand({ sub = true }) {
   const { t } = useUI();
@@ -144,13 +145,34 @@ function MobileServiceSearch({ onClose }) {
 
 export function Header() {
   const { t, noTr, setContactOptionsOpen } = useUI();
+  const { user, logout } = useAuth();
   const [menu, setMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef(null);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
   useEffect(() => {
     setMenu(false);
     setSearchOpen(false);
+    setProfileOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event) => {
+      if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setProfileOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, []);
 
   const links = [['/', t.navHome], ['/about', t.navAbout], ['/practice-areas', t.navPractice], ['/publications', t.navPublications], ['/contact', t.navContact]];
   return (
@@ -163,16 +185,64 @@ export function Header() {
           </nav>
           <div className="header-actions">
             <LanguageSelect className="header-language" />
+            {user ? (
+              <div className="profile-menu" ref={profileRef}>
+                <button
+                  type="button"
+                  className="profile-trigger"
+                  aria-label={`Account menu for ${user.name}`}
+                  aria-expanded={profileOpen}
+                  aria-controls="header-profile-menu"
+                  onClick={() => {
+                    setMenu(false);
+                    setSearchOpen(false);
+                    setProfileOpen((open) => !open);
+                  }}
+                >
+                  <span className="profile-avatar">{initials(user.name)}</span>
+                  <Icon name="chevron" size={14} />
+                </button>
+                {profileOpen && (
+                  <div className="profile-popover" id="header-profile-menu">
+                    <div className="profile-summary">
+                      <span className="profile-avatar profile-avatar-large">{initials(user.name)}</span>
+                      <span className="profile-user-text">
+                        <b>{user.name}</b>
+                        <span>{user.email}</span>
+                        <small>{user.role === 'admin' ? 'Administrator' : 'Visitor'}</small>
+                      </span>
+                    </div>
+                    {user.role === 'admin' && (
+                      <div className="profile-links">
+                        <Link to="/admin" onClick={() => setProfileOpen(false)}><Icon name="dashboard" size={17} />Admin dashboard</Link>
+                        <Link to="/admin/settings" onClick={() => setProfileOpen(false)}><Icon name="settings" size={17} />Settings</Link>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="profile-action profile-logout"
+                      onClick={() => {
+                        logout();
+                        setProfileOpen(false);
+                        navigate('/');
+                      }}
+                    ><Icon name="logout" size={17} />Sign out</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link className="header-login" to="/admin/login">Login</Link>
+            )}
             <button
               type="button"
               className="icon-btn on-dark mobile-search-btn"
               aria-label={searchOpen ? 'Close service search' : 'Search services'}
               aria-expanded={searchOpen}
               aria-controls="mobile-service-search"
-              onClick={() => { setMenu(false); setSearchOpen(!searchOpen); }}
+              onClick={() => { setMenu(false); setProfileOpen(false); setSearchOpen(!searchOpen); }}
             ><Icon name={searchOpen ? 'close' : 'search'} /></button>
             <button type="button" className="btn btn-sky btn-sm" onClick={() => setContactOptionsOpen(true)}>{t.talkToLawyer}</button>
-            <button type="button" className="icon-btn on-dark menu-btn" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(true)}><Icon name="menu" size={20} /></button>
+            <button type="button" className="icon-btn on-dark menu-btn" aria-label="Open menu" aria-expanded={menu} onClick={() => { setProfileOpen(false); setMenu(true); }}><Icon name="menu" size={20} /></button>
           </div>
         </div>
       </div>

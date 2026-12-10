@@ -84,7 +84,7 @@ export default function Contact() {
 
   return (
     <>
-      <PageHero title="Contact the firm" crumbs={[['Contact']]} lead="Use the details below for general enquiries. This prototype stores demo submissions in your browser and does not send them to the firm." />
+      <PageHero photo title="Contact the firm" crumbs={[[ 'Contact' ]]} lead="Use the details below for general enquiries. This prototype stores demo submissions in your browser and does not send them to the firm." pad={24} />
       <section className="overlap" style={{ marginTop: -30 }}>
         <div className="container g3" style={{ gap: 16 }}>
           {cards.map((c) => {

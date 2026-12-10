@@ -1,11 +1,48 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import { CtaBand } from '../../components/site/Footer';
 import { useUI } from '../../state/UIContext';
 import { useData } from '../../state/DataContext';
-import { FIRM, PRACTICE_AREAS, PUB_TYPES, TEAM } from '../../data/content';
+import { FIRM, PRACTICE_AREAS, PUB_TYPES, SERVICE_PAGES, TEAM } from '../../data/content';
 import { formatDate, readingTime } from '../../lib/utils';
+
+function getServiceRoute(search) {
+  const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const query = normalize(search);
+  if (!query) return '/practice-areas';
+
+  const services = PRACTICE_AREAS.flatMap((area) => area.services.map((service) => ({
+    area,
+    service,
+    normalized: normalize(service),
+  })));
+  const exactMatch = services.find(({ normalized }) => normalized === query);
+  const fullPhraseMatch = services
+    .filter(({ normalized }) => query.includes(normalized))
+    .sort((a, b) => b.normalized.length - a.normalized.length)[0];
+  const partialMatch = services
+    .filter(({ normalized }) => query.length >= 3 && normalized.includes(query))
+    .sort((a, b) => a.normalized.length - b.normalized.length)[0];
+  const match = exactMatch || fullPhraseMatch || partialMatch;
+
+  if (match) return SERVICE_PAGES[match.service] || `/practice-areas#${match.area.id}`;
+
+  const areaKeywords = {
+    ip: ['ip', 'intellectual property', 'brand', 'invention'],
+    corp: ['corporate', 'company', 'registration', 'certification', 'incorporation', 'startup'],
+    biz: ['business', 'commercial', 'contract', 'licensing', 'e commerce'],
+    lit: ['dispute', 'litigation', 'civil', 'criminal', 'consumer', 'family', 'property', 'rera'],
+  };
+  const area = PRACTICE_AREAS.find((item) => {
+    const terms = [item.id, item.title, ...areaKeywords[item.id]];
+    return terms.some((term) => {
+      const normalized = normalize(term);
+      return query === normalized || query.includes(normalized);
+    });
+  });
+  return area ? `/practice-areas#${area.id}` : '/practice-areas';
+}
 
 export function TrustRow() {
   const { t, noTr } = useUI();
@@ -19,8 +56,9 @@ export function TrustRow() {
 }
 
 export default function Home() {
-  const { t, openChat, noTr } = useUI();
+  const { t, noTr } = useUI();
   const { publications } = useData();
+  const navigate = useNavigate();
   const [q, setQ] = useState('');
   const latest = publications.filter((p) => p.status === 'Published' && PUB_TYPES.includes(p.type)).sort((a, b) => b.date.localeCompare(a.date));
   const [featured, ...rest] = latest;
@@ -33,7 +71,7 @@ export default function Home() {
             <span translate={noTr.translate} className={`kicker ${noTr.className || ''}`}>{t.heroKicker}</span>
             <h1 {...noTr}>{t.heroTitle}</h1>
             <p translate={noTr.translate} className={`hero-lead ${noTr.className || ''}`}>{t.heroLead}</p>
-            <form translate={noTr.translate} className={`hero-search ${noTr.className || ''}`} onSubmit={(e) => { e.preventDefault(); if (q.trim()) { openChat(q.trim()); setQ(''); } }}>
+            <form translate={noTr.translate} className={`hero-search ${noTr.className || ''}`} onSubmit={(e) => { e.preventDefault(); navigate(getServiceRoute(q)); setQ(''); }}>
               <span className="ic"><Icon name="search" size={20} /></span>
               <label htmlFor="hq" className="sr">Describe your problem</label>
               <input id="hq" placeholder={t.heroPlaceholder} value={q} onChange={(e) => setQ(e.target.value)} />

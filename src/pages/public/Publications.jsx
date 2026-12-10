@@ -47,7 +47,7 @@ export default function Publications() {
 
   return (
     <>
-      <PageHero title="Blog & News" crumbs={[[ 'Blog & News' ]]} lead="Legal articles and news on intellectual property, business, and dispute matters." />
+      <PageHero photo title="Blog & News" crumbs={[[ 'Blog & News' ]]} lead="Legal articles and news on intellectual property, business, and dispute matters." pad={24} />
       <section className="overlap" style={{ marginTop: -30 }}>
         <div className="container">
           <div className="float-panel row wrap gap-10" style={{ padding: 12, justifyContent: 'space-between' }}>
@@ -101,7 +101,7 @@ export function PublicationDetail() {
 
   return (
     <>
-      <PageHero title={title} crumbs={[[ 'Blog & News', '/publications' ], [p.type]]}>
+      <PageHero photo title={title} crumbs={[[ 'Blog & News', '/publications' ], [p.type]]} pad={24}>
         <p style={{ color: 'rgba(var(--fg-rgb),.8)', fontSize: 15 }}>{[p.date && formatDate(p.date), p.author, `${readingTime(body)} min read`].filter(Boolean).join(' · ')}</p>
       </PageHero>
       <article className="container" style={{ maxWidth: 860, paddingTop: 56, paddingBottom: 64 }}>

@@ -2,9 +2,9 @@ import { Fragment } from 'react';
 import { Link } from 'react-router-dom';
 
 /* Dotted hero used on inner pages: breadcrumb + title + lead. */
-export default function PageHero({ title, lead, crumbs = [], children, pad = 64 }) {
+export default function PageHero({ title, lead, crumbs = [], children, pad = 64, photo = false }) {
   return (
-    <section className="dots page-hero" style={{ paddingBottom: pad }}>
+    <section className={`dots page-hero${photo ? ' photo-page-hero' : ''}`} style={{ paddingBottom: pad }}>
       <div className="container inner">
         <nav aria-label="Breadcrumb" className="crumbs">
           <Link to="/">Home</Link>

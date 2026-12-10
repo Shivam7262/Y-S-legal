@@ -1,6 +1,8 @@
 // Line icons used across the design (24x24, stroke based).
 const PATHS = {
   globe: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M3 12h18', 'M12 3c3 3 3 15 0 18', 'M12 3c-3 3-3 15 0 18'],
+  copyright: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M15 9a3.5 3.5 0 1 0 0 6'],
+  briefcase: ['M3 8h18v12H3z', 'M8 8V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v3', 'M3 12h18', 'M10 12v2h4v-2'],
   grid: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
   certificate: ['M6 3h9l4 4v10H6z', 'M14 3v5h5', 'M9 11h7', 'M9 14h5', 'M12 17l-2 4 3-1 2 1-1-4'],
   handshake: ['M3 10l4-4 4 2 3-1 7 4-4 6-4-2-3 2-7-5z', 'M8 11l4 4', 'M11 9l4 4', 'M6 8l-3 3 3 3', 'M18 10l3 2-3 4'],
