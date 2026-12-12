@@ -4,7 +4,20 @@ import Icon from '../Icon';
 import ChatPanel from '../ChatPanel';
 import { useUI } from '../../state/UIContext';
 import { useData } from '../../state/DataContext';
-import { telHref } from '../../lib/utils';
+import { SERVICE_OPTIONS } from '../../data/content';
+import { isPhone, telHref } from '../../lib/utils';
+
+const ENQUIRY_REMINDER_KEY = 'yns-enquiry-reminder-at';
+const ENQUIRY_DISMISSALS_KEY = 'yns-enquiry-dismissals';
+const ENQUIRY_OPEN_KEY = 'yns-enquiry-open';
+const ENQUIRY_SUBMITTED_KEY = 'yns-enquiry-submitted';
+
+function scheduleEnquiryReminder() {
+  const dismissals = Number(sessionStorage.getItem(ENQUIRY_DISMISSALS_KEY) || 0) + 1;
+  sessionStorage.setItem(ENQUIRY_DISMISSALS_KEY, String(dismissals));
+  const delay = dismissals === 1 ? 2 * 60 * 1000 : 3 * 60 * 1000;
+  sessionStorage.setItem(ENQUIRY_REMINDER_KEY, String(Date.now() + delay));
+}
 
 export function CookieBanner() {
   const { consent, saveConsent, setCookieModal, cookieModal } = useUI();
@@ -124,13 +137,14 @@ function ContactOptionsDialog() {
   );
 }
 
-/* Persistent assistance strip, floating chat button and chat popover. */
+/* Floating WhatsApp and chat controls. */
 export function FloatingActions() {
-  const { chat, openChat, closeChat, t, noTr, setContactOptionsOpen } = useUI();
+  const { chat, openChat, closeChat, t, noTr } = useUI();
   const { settings } = useData();
   const { pathname } = useLocation();
-  const [assistanceVisible, setAssistanceVisible] = useState(true);
   const chatPopoverRef = useRef(null);
+  const whatsappNumber = String(settings.whatsappPhone || '').replace(/\D/g, '');
+  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello, I would like to contact ${settings.firmName}.`)}`;
   useEffect(() => { closeChat(); }, [pathname, closeChat]);
   useEffect(() => {
     if (!chat.open) return undefined;
@@ -148,18 +162,17 @@ export function FloatingActions() {
 
   return (
     <>
-      {assistanceVisible && (
-        <aside translate={noTr.translate} className={`services-contact services-contact-floating ${noTr.className || ''}`} aria-label="Need Legal Assistance">
-          <button type="button" className="services-contact-dismiss" aria-label="Hide legal assistance banner" title="Hide this banner" onClick={() => setAssistanceVisible(false)}>
-            <Icon name="close" size={16} />
-          </button>
-          <div className="services-contact-icon"><Icon name="scales" size={48} stroke={1.6} /></div>
-          <div className="services-contact-copy">
-            <h2>Need Legal Assistance?</h2>
-            <p>Our team is here to help. Get in touch for personalized legal support.</p>
-          </div>
-          <button type="button" className="btn btn-white" onClick={() => setContactOptionsOpen(true)}>Contact the Firm <Icon name="arrow" size={18} /></button>
-        </aside>
+      {whatsappNumber && (
+        <a
+          className="whatsapp-fab"
+          href={whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Message ${settings.firmName} on WhatsApp`}
+          title="Message us on WhatsApp"
+        >
+          <span className="whatsapp-fab-mark"><Icon name="chat" size={32} /><Icon name="phone" size={16} stroke={2.2} /></span>
+        </a>
       )}
       {!chat.open && (
         settings.chatEnabled && (
@@ -187,8 +200,145 @@ export function Toast() {
 /* Bar Council of India (Rule 36) style disclaimer: visitors confirm before viewing the site. */
 export function DisclaimerGate() {
   const { t } = useUI();
+  const { addLead, settings } = useData();
   const [ok, setOk] = useState(() => localStorage.getItem('yns-disclaimer') === 'yes');
-  if (ok) return null;
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
+  const [enquiry, setEnquiry] = useState({ name: '', phone: '', service: '', consent: false });
+  const [enquiryError, setEnquiryError] = useState('');
+  const [enquirySent, setEnquirySent] = useState(false);
+  const nameInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!ok || sessionStorage.getItem(ENQUIRY_SUBMITTED_KEY) === 'yes') return undefined;
+    const navigation = performance.getEntriesByType('navigation')[0];
+    if (navigation?.type === 'reload') {
+      sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
+      sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
+      setEnquiryOpen(true);
+      return undefined;
+    }
+    if (sessionStorage.getItem(ENQUIRY_OPEN_KEY) === 'yes') {
+      setEnquiryOpen(true);
+      return undefined;
+    }
+
+    const reminderAt = Number(sessionStorage.getItem(ENQUIRY_REMINDER_KEY));
+    if (reminderAt) {
+      const timer = setTimeout(() => {
+        sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
+        sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
+        setEnquiryOpen(true);
+      }, Math.max(0, reminderAt - Date.now()));
+      return () => clearTimeout(timer);
+    }
+
+    sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
+    setEnquiryOpen(true);
+    return undefined;
+  }, [ok]);
+
+  useEffect(() => {
+    if (!enquiryOpen) return undefined;
+    nameInputRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (event) => {
+      if (event.key === 'Escape') dismissEnquiry();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [enquiryOpen]);
+
+  const dismissEnquiry = () => {
+    setEnquiryOpen(false);
+    sessionStorage.removeItem(ENQUIRY_OPEN_KEY);
+    if (sessionStorage.getItem(ENQUIRY_SUBMITTED_KEY) === 'yes') return;
+    scheduleEnquiryReminder();
+  };
+
+  const submitEnquiry = (event) => {
+    event.preventDefault();
+    if (!enquiry.name.trim()) return setEnquiryError('Please enter your name.');
+    if (!isPhone(enquiry.phone)) return setEnquiryError('Please enter a valid phone number.');
+    if (!enquiry.service) return setEnquiryError('Please choose a service area.');
+    if (!enquiry.consent) return setEnquiryError('Please confirm you understand this is a local demo.');
+    addLead({
+      n: enquiry.name.trim(),
+      p: enquiry.phone.trim(),
+      s: enquiry.service,
+      src: 'Website form',
+      m: 'Enquiry submitted from the welcome prompt.',
+    });
+    sessionStorage.setItem(ENQUIRY_SUBMITTED_KEY, 'yes');
+    sessionStorage.removeItem(ENQUIRY_OPEN_KEY);
+    sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
+    setEnquiryError('');
+    setEnquirySent(true);
+  };
+
+  if (ok) {
+    if (!enquiryOpen) return null;
+    return (
+      <div className="enquiry-backdrop" onMouseDown={(event) => event.target === event.currentTarget && dismissEnquiry()}>
+        <section className="enquiry-dialog" role="dialog" aria-modal="true" aria-labelledby="enquiry-title">
+          <div className="enquiry-header">
+            <span className="enquiry-brand-mark">Y&amp;S</span>
+            <span className="enquiry-brand-copy"><b>Y&amp;S Legal</b><small>ADVOCATES · IP ATTORNEYS</small></span>
+            <button type="button" className="contact-options-close" aria-label="Close enquiry form" onClick={dismissEnquiry}>
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          <div className="enquiry-accent" />
+          {enquirySent ? (
+            <div className="enquiry-success" role="status">
+              <span className="enquiry-success-icon"><Icon name="check" size={22} /></span>
+              <h2 id="enquiry-title">Thank you, {enquiry.name.trim().split(/\s+/)[0]}.</h2>
+              <p>Your demo enquiry has been saved in this browser. It has not been sent to the firm.</p>
+              <button type="button" className="btn btn-navy btn-block" onClick={dismissEnquiry}>Done</button>
+            </div>
+          ) : (
+            <>
+              <div className="enquiry-intro">
+                <span className="contact-options-eyebrow">HOW CAN WE HELP?</span>
+                <h2 id="enquiry-title">Tell us what you <span>need</span></h2>
+                <p>Share a few details and choose the area you’d like information about.</p>
+              </div>
+              <form className="enquiry-form" onSubmit={submitEnquiry} noValidate>
+                <label className="field">
+                  <span className="enquiry-field-label"><Icon name="user" size={16} />Your name</span>
+                  <span className="enquiry-input-wrap"><Icon name="user" size={17} /><input ref={nameInputRef} className="input" autoComplete="name" placeholder="Enter your name" value={enquiry.name} onChange={(event) => setEnquiry({ ...enquiry, name: event.target.value })} /></span>
+                </label>
+                <label className="field">
+                  <span className="enquiry-field-label"><Icon name="phone" size={16} />Phone number</span>
+                  <span className="enquiry-input-wrap"><Icon name="phone" size={17} /><input className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="Enter your phone number" value={enquiry.phone} onChange={(event) => setEnquiry({ ...enquiry, phone: event.target.value })} /></span>
+                </label>
+                <label className="field">
+                  <span className="enquiry-field-label"><Icon name="briefcase" size={16} />What kind of service do you need?</span>
+                  <span className="enquiry-input-wrap"><Icon name="grid" size={17} /><select className="input" value={enquiry.service} onChange={(event) => setEnquiry({ ...enquiry, service: event.target.value })}>
+                    <option value="">Choose a service area</option>
+                    {SERVICE_OPTIONS.map((service) => <option key={service} value={service}>{service}</option>)}
+                  </select></span>
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={enquiry.consent} onChange={(event) => setEnquiry({ ...enquiry, consent: event.target.checked })} />
+                  <span>I understand this demo saves my details in this browser only and does not send them to the firm.</span>
+                </label>
+                {enquiryError && <p className="error-text" role="alert">{enquiryError}</p>}
+                <button type="submit" className="btn btn-navy btn-block">Submit enquiry <Icon name="arrow" size={17} /></button>
+              </form>
+              <div className="enquiry-or"><span>OR</span></div>
+              <a className="enquiry-call" href={telHref(settings.phone)}><Icon name="phone" size={17} />Call us directly</a>
+              <p className="enquiry-privacy"><Icon name="shield" size={15} /> Please don’t enter real personal or confidential information.</p>
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
       <div className="box">

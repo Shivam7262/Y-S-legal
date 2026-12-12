@@ -24,7 +24,7 @@ export function LanguageSelect({ variant = 'pill', className = '' }) {
   const { lang, setLang, t } = useUI();
   const dark = variant === 'dark';
   return (
-    <label className={`${dark ? 'lang-select lang-dark' : 'lang-select'} ${className}`.trim()}>
+    <label translate="no" className={`${dark ? 'lang-select lang-dark' : 'lang-select'} notranslate ${className}`.trim()}>
       <Icon name="globe" size={17} />
       <span className="sr">{t.selectLanguage}</span>
       <select value={lang} onChange={(e) => setLang(e.target.value)}>
