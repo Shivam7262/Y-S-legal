@@ -11,6 +11,7 @@ const ENQUIRY_REMINDER_KEY = 'yns-enquiry-reminder-at';
 const ENQUIRY_DISMISSALS_KEY = 'yns-enquiry-dismissals';
 const ENQUIRY_OPEN_KEY = 'yns-enquiry-open';
 const ENQUIRY_SUBMITTED_KEY = 'yns-enquiry-submitted';
+const ENQUIRY_INITIAL_DELAY = 2 * 1000;
 
 function scheduleEnquiryReminder() {
   const dismissals = Number(sessionStorage.getItem(ENQUIRY_DISMISSALS_KEY) || 0) + 1;
@@ -211,30 +212,22 @@ export function DisclaimerGate() {
   useEffect(() => {
     if (!ok || sessionStorage.getItem(ENQUIRY_SUBMITTED_KEY) === 'yes') return undefined;
     const navigation = performance.getEntriesByType('navigation')[0];
-    if (navigation?.type === 'reload') {
+    const isReload = navigation?.type === 'reload';
+    if (isReload) {
       sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
-      sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
-      setEnquiryOpen(true);
-      return undefined;
-    }
-    if (sessionStorage.getItem(ENQUIRY_OPEN_KEY) === 'yes') {
-      setEnquiryOpen(true);
-      return undefined;
+      sessionStorage.removeItem(ENQUIRY_OPEN_KEY);
     }
 
     const reminderAt = Number(sessionStorage.getItem(ENQUIRY_REMINDER_KEY));
-    if (reminderAt) {
-      const timer = setTimeout(() => {
-        sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
-        sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
-        setEnquiryOpen(true);
-      }, Math.max(0, reminderAt - Date.now()));
-      return () => clearTimeout(timer);
-    }
-
-    sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
-    setEnquiryOpen(true);
-    return undefined;
+    const delay = reminderAt
+      ? Math.max(ENQUIRY_INITIAL_DELAY, reminderAt - Date.now())
+      : ENQUIRY_INITIAL_DELAY;
+    const timer = setTimeout(() => {
+      sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
+      sessionStorage.setItem(ENQUIRY_OPEN_KEY, 'yes');
+      setEnquiryOpen(true);
+    }, delay);
+    return () => clearTimeout(timer);
   }, [ok]);
 
   useEffect(() => {
