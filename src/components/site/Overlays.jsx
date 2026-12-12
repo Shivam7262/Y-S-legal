@@ -208,12 +208,14 @@ export function DisclaimerGate() {
   const [enquiryError, setEnquiryError] = useState('');
   const [enquirySent, setEnquirySent] = useState(false);
   const nameInputRef = useRef(null);
+  const enquiryScheduleInitializedRef = useRef(false);
 
   useEffect(() => {
-    if (!ok || sessionStorage.getItem(ENQUIRY_SUBMITTED_KEY) === 'yes') return undefined;
+    if (!ok || enquiryOpen || sessionStorage.getItem(ENQUIRY_SUBMITTED_KEY) === 'yes') return undefined;
     const navigation = performance.getEntriesByType('navigation')[0];
-    const isReload = navigation?.type === 'reload';
-    if (isReload) {
+    const isInitialReload = !enquiryScheduleInitializedRef.current && navigation?.type === 'reload';
+    enquiryScheduleInitializedRef.current = true;
+    if (isInitialReload) {
       sessionStorage.removeItem(ENQUIRY_REMINDER_KEY);
       sessionStorage.removeItem(ENQUIRY_OPEN_KEY);
     }
@@ -228,7 +230,7 @@ export function DisclaimerGate() {
       setEnquiryOpen(true);
     }, delay);
     return () => clearTimeout(timer);
-  }, [ok]);
+  }, [ok, enquiryOpen]);
 
   useEffect(() => {
     if (!enquiryOpen) return undefined;
